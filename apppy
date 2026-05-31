@@ -1,0 +1,199 @@
+from flask import Flask, render_template_string, jsonify, request
+
+app = Flask(__name__)
+
+PRODUCTS = [
+    {
+        "id": 1,
+        "name": "Minimalist Leather Watch",
+        "category": "Accessories",
+        "price": 129.00,
+        "image": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop&q=60",
+        "description": "Premium full-grain leather strap with a scratch-resistant sapphire crystal face."
+    },
+    {
+        "id": 2,
+        "name": "Wireless Noise-Canceling Headphones",
+        "category": "Electronics",
+        "price": 249.99,
+        "image": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&auto=format&fit=crop&q=60",
+        "description": "Immersive studio-quality sound with up to 40 hours of active battery life."
+    },
+    {
+        "id": 3,
+        "name": "Ergonomic Desk Chair",
+        "category": "Furniture",
+        "price": 310.00,
+        "image": "https://images.unsplash.com/photo-1505797149-43b0069ec26b?w=500&auto=format&fit=crop&q=60",
+        "description": "Breathable mesh back and adjustable lumbar support for ultimate productivity."
+    },
+    {
+        "id": 4,
+        "name": "Matte Black Stainless Bottle",
+        "category": "Fitness",
+        "price": 35.00,
+        "image": "https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=500&auto=format&fit=crop&q=60",
+        "description": "Vacuum insulated flask keeping your drinks ice-cold for 24 hours."
+    }
+]
+
+cart = {}
+
+@app.route('/')
+def home():
+    html_template = """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Veloce — Modern Retail</title>
+        <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    </head>
+    <body class="bg-slate-50 text-slate-800 antialiased font-sans">
+        <nav class="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16 items-center">
+                    <div class="flex items-center gap-2">
+                        <span class="text-2xl font-black tracking-tight bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">VELOCE.</span>
+                    </div>
+                    <div class="flex items-center gap-6">
+                        <a href="#" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition">Shop</a>
+                        <a href="#" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition">Discover</a>
+                        <button onclick="toggleCart()" class="relative p-2 text-slate-700 hover:text-indigo-600 transition cursor-pointer">
+                            <i class="fa-solid fa-bag-shopping text-xl"></i>
+                            <span id="cart-count" class="absolute -top-1 -right-1 bg-indigo-600 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold shadow-sm">0</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <header class="bg-white border-b border-slate-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
+                <span class="text-xs font-semibold tracking-widest text-indigo-600 uppercase">Spring Collection 2026</span>
+                <h1 class="mt-2 text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">Functional design for everyday life.</h1>
+                <p class="mt-4 max-w-xl mx-auto text-base text-slate-500">Premium materials, sustainable manufacturing, and timeless aesthetics engineered directly into essential items.</p>
+            </div>
+        </header>
+
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <h2 class="text-xl font-bold tracking-tight text-slate-900 mb-8">Featured Products</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+                {% for product in products %}
+                <div class="group relative bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition duration-300 flex flex-col">
+                    <div class="aspect-square bg-slate-100 overflow-hidden relative">
+                        <img src="{{ product.image }}" alt="{{ product.name }}" class="w-full h-full object-cover object-center group-hover:scale-105 transition duration-500">
+                        <span class="absolute top-3 left-3 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-full text-xs font-semibold text-slate-700 shadow-xs">{{ product.category }}</span>
+                    </div>
+                    <div class="p-5 flex flex-col flex-1 justify-between">
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-900">{{ product.name }}</h3>
+                            <p class="mt-1 text-xs text-slate-400 line-clamp-2 leading-relaxed">{{ product.description }}</p>
+                        </div>
+                        <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
+                            <span class="text-base font-bold text-slate-900">${{ "%.2f"|format(product.price) }}</span>
+                            <button onclick="addToCart({{ product.id }})" class="bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition active:scale-95 cursor-pointer">
+                                Add to Cart
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </main>
+
+        <div id="cart-drawer" class="fixed inset-0 z-50 overflow-hidden hidden" aria-labelledby="slide-over-title" role="dialog" aria-modal="true">
+            <div class="absolute inset-0 overflow-hidden">
+                <div onclick="toggleCart()" class="absolute inset-0 bg-slate-500/60 backdrop-blur-xs transition-opacity"></div>
+                <div class="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10">
+                    <div class="pointer-events-auto w-screen max-w-md bg-white shadow-2xl flex flex-col">
+                        <div class="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+                            <div class="flex items-start justify-between">
+                                <h2 class="text-lg font-bold text-slate-900" id="slide-over-title">Shopping Cart</h2>
+                                <button onclick="toggleCart()" class="p-2 text-slate-400 hover:text-slate-500 cursor-pointer"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            </div>
+                            <div class="mt-8" id="cart-items-container"></div>
+                        </div>
+                        <div class="border-t border-slate-200 px-4 py-6 sm:px-6 bg-slate-50">
+                            <div class="flex justify-between text-base font-bold text-slate-900">
+                                <p>Subtotal</p>
+                                <p id="cart-subtotal">$0.00</p>
+                            </div>
+                            <p class="mt-0.5 text-xs text-slate-400">Shipping and taxes calculated at checkout.</p>
+                            <div class="mt-6">
+                                <a href="#" class="flex items-center justify-center rounded-xl border border-transparent bg-indigo-600 px-6 py-3.5 text-base font-semibold text-white shadow-sm hover:bg-indigo-700 transition">Checkout</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            function toggleCart() {
+                const drawer = document.getElementById('cart-drawer');
+                drawer.classList.toggle('hidden');
+            }
+            function addToCart(productId) {
+                fetch('/add-to-cart', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: productId })
+                })
+                .then(res => res.json())
+                .then(data => { updateCartUI(data); });
+            }
+            function updateCartUI(data) {
+                document.getElementById('cart-count').innerText = data.total_count;
+                document.getElementById('cart-subtotal').innerText = '$' + data.subtotal.toFixed(2);
+                const container = document.getElementById('cart-items-container');
+                if (data.items.length === 0) {
+                    container.innerHTML = '<p class="text-sm text-slate-400 text-center py-12">Your cart is currently empty.</p>';
+                    return;
+                }
+                container.innerHTML = data.items.map(item => `
+                    <div class="flex py-6 border-b border-slate-100">
+                        <div class="h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200">
+                            <img src="${item.image}" class="h-full w-full object-cover object-center">
+                        </div>
+                        <div class="ml-4 flex flex-1 flex-col">
+                            <div>
+                                <div class="flex justify-between text-sm font-semibold text-slate-900">
+                                    <h3>${item.name}</h3>
+                                    <p class="ml-4">$${(item.price * item.quantity).toFixed(2)}</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-1 items-end justify-between text-xs text-slate-400">
+                                <p>Qty ${item.quantity}</p>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        </script>
+    </body>
+    </html>
+    """
+    return render_template_string(html_template, products=PRODUCTS)
+
+@app.route('/add-to-cart', methods=['POST'])
+def add_to_cart():
+    product_id = request.json.get('id')
+    product = next((p for p in PRODUCTS if p['id'] == product_id), None)
+    if product:
+        if product_id in cart:
+            cart[product_id]['quantity'] += 1
+        else:
+            cart[product_id] = {
+                'name': product['name'],
+                'price': product['price'],
+                'image': product['image'],
+                'quantity': 1
+            }
+    total_count = sum(item['quantity'] for item in cart.values())
+    subtotal = sum(item['price'] * item['quantity'] for item in cart.values())
+    return jsonify({ 'total_count': total_count, 'subtotal': subtotal, 'items': list(cart.values()) })
+
+app = app
